@@ -3,7 +3,7 @@ const express = require('express')
 const path = require('path')
 
 const app = express()
-const PORT = 3000
+const PORT = process.env.PORT ?? 3000
 
 // Middleware para entender JSON en el body de las peticiones
 app.use(express.json())
@@ -19,8 +19,10 @@ app.use((req, res, next) => {
   next()
 })
 
-// Sirve las páginas (index.html, todo-list/ y contact-list/) desde la raíz del repositorio
-app.use(express.static(path.join(__dirname, '..', '..')))
+// Sirve las páginas del frontend (todo-list/ y contact-list/)
+const raiz = path.join(__dirname, '..')
+app.use('/todo-list', express.static(path.join(raiz, 'todo-list')))
+app.use('/contact-list', express.static(path.join(raiz, 'contact-list')))
 
 // ===== "Base de datos" en memoria =====
 let tareas = [
@@ -28,6 +30,7 @@ let tareas = [
   { id: 2, titulo: 'Crear una API REST', completada: false },
   { id: 3, titulo: 'Conectar la API con fetch', completada: false }
 ]
+let siguienteIdTarea = 4
 
 let contactos = [
   {
@@ -44,58 +47,66 @@ let contactos = [
 const camposContacto = ['nombre', 'apellido', 'telefono', 'ciudad', 'direccion', 'genero']
 
 // ===== Bienvenida =====
-app.get('/api', (req, res) => {
-  res.json({
-    mensaje: 'Bienvenido a la API de tareas y contactos con Express y Node.js',
-    rutas: ['/api/tareas', '/api/contactos']
-  })
+app.get('/', (req, res) => {
+  res.sendFile(path.join(raiz, 'index.html'))
 })
 
 // ===================================================
 // TAREAS
 // ===================================================
 
+// Valida los datos de una tarea. Devuelve el mensaje de error o null si todo está bien.
+function validarTarea({ titulo, completada }, esNueva) {
+  if (esNueva || titulo !== undefined) {
+    if (typeof titulo !== 'string' || !titulo.trim()) {
+      return 'El título es obligatorio y debe ser texto'
+    }
+  }
+  if (completada !== undefined && typeof completada !== 'boolean') {
+    return 'completada debe ser true o false'
+  }
+  return null
+}
+
 // GET: obtener todas las tareas
-app.get('/api/tareas', (req, res) => {
+app.get('/tareas', (req, res) => {
   res.json(tareas)
 })
 
 // GET: obtener una tarea por id
-app.get('/api/tareas/:id', (req, res) => {
+app.get('/tareas/:id', (req, res) => {
   const tarea = tareas.find((t) => t.id === Number(req.params.id))
   if (!tarea) return res.status(404).json({ error: 'Tarea no encontrada' })
   res.json(tarea)
 })
 
 // POST: crear una tarea
-app.post('/api/tareas', (req, res) => {
-  const titulo = (req.body.titulo || '').trim()
-  if (!titulo) {
-    return res.status(400).json({ error: 'El título es obligatorio' })
-  }
-  const nuevaTarea = { id: Date.now(), titulo, completada: false }
+app.post('/tareas', (req, res) => {
+  const { titulo } = req.body ?? {}
+  const error = validarTarea({ titulo }, true)
+  if (error) return res.status(400).json({ error })
+
+  const nuevaTarea = { id: siguienteIdTarea++, titulo: titulo.trim(), completada: false }
   tareas.push(nuevaTarea)
   res.status(201).json(nuevaTarea)
 })
 
 // PUT: actualizar una tarea (título y/o completada)
-app.put('/api/tareas/:id', (req, res) => {
+app.put('/tareas/:id', (req, res) => {
   const tarea = tareas.find((t) => t.id === Number(req.params.id))
   if (!tarea) return res.status(404).json({ error: 'Tarea no encontrada' })
 
-  if (req.body.titulo !== undefined) {
-    const titulo = String(req.body.titulo).trim()
-    if (!titulo) return res.status(400).json({ error: 'El título no puede estar vacío' })
-    tarea.titulo = titulo
-  }
-  if (req.body.completada !== undefined) {
-    tarea.completada = Boolean(req.body.completada)
-  }
+  const { titulo, completada } = req.body ?? {}
+  const error = validarTarea({ titulo, completada }, false)
+  if (error) return res.status(400).json({ error })
+
+  tarea.titulo = titulo?.trim() ?? tarea.titulo
+  tarea.completada = completada ?? tarea.completada
   res.json(tarea)
 })
 
 // DELETE: eliminar una tarea
-app.delete('/api/tareas/:id', (req, res) => {
+app.delete('/tareas/:id', (req, res) => {
   const indice = tareas.findIndex((t) => t.id === Number(req.params.id))
   if (indice === -1) return res.status(404).json({ error: 'Tarea no encontrada' })
   tareas.splice(indice, 1)
@@ -112,19 +123,19 @@ function validarContacto(body) {
 }
 
 // GET: obtener todos los contactos
-app.get('/api/contactos', (req, res) => {
+app.get('/contactos', (req, res) => {
   res.json(contactos)
 })
 
 // GET: obtener un contacto por id
-app.get('/api/contactos/:id', (req, res) => {
+app.get('/contactos/:id', (req, res) => {
   const contacto = contactos.find((c) => c.id === Number(req.params.id))
   if (!contacto) return res.status(404).json({ error: 'Contacto no encontrado' })
   res.json(contacto)
 })
 
 // POST: crear un contacto
-app.post('/api/contactos', (req, res) => {
+app.post('/contactos', (req, res) => {
   const faltantes = validarContacto(req.body)
   if (faltantes.length > 0) {
     return res.status(400).json({ error: `Faltan campos: ${faltantes.join(', ')}` })
@@ -138,7 +149,7 @@ app.post('/api/contactos', (req, res) => {
 })
 
 // PUT: actualizar un contacto completo
-app.put('/api/contactos/:id', (req, res) => {
+app.put('/contactos/:id', (req, res) => {
   const contacto = contactos.find((c) => c.id === Number(req.params.id))
   if (!contacto) return res.status(404).json({ error: 'Contacto no encontrado' })
 
@@ -153,16 +164,16 @@ app.put('/api/contactos/:id', (req, res) => {
 })
 
 // DELETE: eliminar un contacto
-app.delete('/api/contactos/:id', (req, res) => {
+app.delete('/contactos/:id', (req, res) => {
   const indice = contactos.findIndex((c) => c.id === Number(req.params.id))
   if (indice === -1) return res.status(404).json({ error: 'Contacto no encontrado' })
   contactos.splice(indice, 1)
   res.status(204).send()
 })
 
-// Cualquier otra ruta /api que no exista
-app.use('/api', (req, res) => {
-  res.status(404).json({ error: 'Ruta no encontrada' })
+// Cualquier ruta que no exista → 404 en JSON (va de ÚLTIMA)
+app.use((req, res) => {
+  res.status(404).json({ error: `No existe la ruta ${req.method} ${req.originalUrl}` })
 })
 
 // ===== Iniciar servidor =====

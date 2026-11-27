@@ -1,6 +1,6 @@
 // ===== Configuración =====
 // Dirección de la API (servidor Express corriendo en el computador)
-const API_URL = 'http://localhost:3000/api/tareas'
+const API_URL = 'http://localhost:3000/tareas'
 // Respaldo: si la API no está encendida, se guarda en el navegador
 const STORAGE_KEY = 'tareas'
 
