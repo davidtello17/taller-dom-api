@@ -1,0 +1,195 @@
+# Pruebas de la API con la extensión REST Client de VS Code.
+# Primero: npm run dev. Luego clic en "Send Request" sobre cada bloque.
+
+@base = http://localhost:3000
+
+# =====================================================================
+# TAREAS
+# =====================================================================
+
+### Listar tareas → 200
+GET {{base}}/tareas
+
+### Una tarea → 200
+GET {{base}}/tareas/1
+
+### Tarea que no existe → 404
+GET {{base}}/tareas/999
+
+### Id que no es número → 404
+GET {{base}}/tareas/abc
+
+### Crear tarea → 201
+POST {{base}}/tareas
+Content-Type: application/json
+
+{
+  "titulo": "Estudiar códigos de estado HTTP"
+}
+
+### Crear tarea sin título → 400
+POST {{base}}/tareas
+Content-Type: application/json
+
+{}
+
+### Crear tarea con título que no es texto → 400
+POST {{base}}/tareas
+Content-Type: application/json
+
+{
+  "titulo": 123
+}
+
+### POST sin body → 400, no 500
+POST {{base}}/tareas
+
+### Marcar como completada → 200
+PUT {{base}}/tareas/1
+Content-Type: application/json
+
+{
+  "completada": true
+}
+
+### Cambiar el título → 200
+PUT {{base}}/tareas/1
+Content-Type: application/json
+
+{
+  "titulo": "Aprender Express a fondo"
+}
+
+### completada que no es booleano → 400
+PUT {{base}}/tareas/1
+Content-Type: application/json
+
+{
+  "completada": "si"
+}
+
+### Actualizar tarea que no existe → 404
+PUT {{base}}/tareas/999
+Content-Type: application/json
+
+{
+  "titulo": "Nada"
+}
+
+### Eliminar → 204
+DELETE {{base}}/tareas/2
+
+### Eliminar tarea que no existe → 404
+DELETE {{base}}/tareas/999
+
+# =====================================================================
+# CONTACTOS
+# =====================================================================
+
+### Listar contactos → 200
+GET {{base}}/contactos
+
+### Un contacto → 200
+GET {{base}}/contactos/1
+
+### Contacto que no existe → 404
+GET {{base}}/contactos/999
+
+### Crear contacto → 201
+POST {{base}}/contactos
+Content-Type: application/json
+
+{
+  "nombre": "Sofía",
+  "apellido": "Castro",
+  "telefono": "3112223344",
+  "email": "sofia@correo.com",
+  "ciudad": "Cali"
+}
+
+### Crear contacto sin nombre → 400
+POST {{base}}/contactos
+Content-Type: application/json
+
+{
+  "telefono": "3112223344"
+}
+
+### Crear contacto sin teléfono → 400
+POST {{base}}/contactos
+Content-Type: application/json
+
+{
+  "nombre": "Pedro"
+}
+
+### Teléfono inválido ("12") → 400
+POST {{base}}/contactos
+Content-Type: application/json
+
+{
+  "nombre": "Pedro",
+  "telefono": "12"
+}
+
+### Email sin @ → 400
+POST {{base}}/contactos
+Content-Type: application/json
+
+{
+  "nombre": "Pedro",
+  "telefono": "3001112233",
+  "email": "pedro.correo.com"
+}
+
+### POST sin body → 400
+POST {{base}}/contactos
+
+### Actualizar contacto → 200
+PUT {{base}}/contactos/1
+Content-Type: application/json
+
+{
+  "nombre": "Ana",
+  "apellido": "Gómez",
+  "telefono": "3109876543",
+  "email": "ana@correo.com",
+  "ciudad": "Palmira"
+}
+
+### Actualizar con teléfono inválido → 400
+PUT {{base}}/contactos/1
+Content-Type: application/json
+
+{
+  "nombre": "Ana",
+  "telefono": "abc"
+}
+
+### Actualizar contacto que no existe → 404
+PUT {{base}}/contactos/999
+Content-Type: application/json
+
+{
+  "nombre": "Nadie",
+  "telefono": "3001234567"
+}
+
+### Eliminar contacto → 204
+DELETE {{base}}/contactos/3
+
+### Eliminar contacto que no existe → 404
+DELETE {{base}}/contactos/999
+
+# =====================================================================
+# OTROS
+# =====================================================================
+
+### Ruta inexistente → 404 en JSON
+GET {{base}}/no-existe
+
+### JSON mal escrito → 400
+POST {{base}}/tareas
+Content-Type: application/json
+
+{ "titulo": "falta cerrar
