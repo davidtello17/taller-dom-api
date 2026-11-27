@@ -1,39 +1,39 @@
-// Datos en memoria: se pierden al reiniciar el servidor.
-let tareas = [
-  { id: 1, titulo: 'Aprender Express', completada: true },
-  { id: 2, titulo: 'Crear una API REST', completada: false },
-  { id: 3, titulo: 'Conectar la API con fetch', completada: false }
-]
-let siguienteId = 4
+const db = require('../db/connection')
 
-// Las funciones son async para que el controlador no cambie al conectar la BD
+// SQLite guarda completada como 0/1; la API responde true/false
+function aTarea(fila) {
+  if (!fila) return null
+  return { id: fila.id, titulo: fila.titulo, completada: fila.completada === 1 }
+}
+
 async function obtenerTodas() {
-  return tareas
+  return db.prepare('SELECT * FROM tareas ORDER BY id').all().map(aTarea)
 }
 
 async function obtenerPorId(id) {
-  return tareas.find((t) => t.id === id) ?? null
+  return aTarea(db.prepare('SELECT * FROM tareas WHERE id = ?').get(id))
 }
 
 async function crear({ titulo }) {
-  const nueva = { id: siguienteId++, titulo, completada: false }
-  tareas.push(nueva)
-  return nueva
+  const resultado = db.prepare('INSERT INTO tareas (titulo) VALUES (?)').run(titulo)
+  return obtenerPorId(Number(resultado.lastInsertRowid))
 }
 
 async function actualizar(id, { titulo, completada }) {
-  const tarea = await obtenerPorId(id)
-  if (!tarea) return null
-  tarea.titulo = titulo ?? tarea.titulo
-  tarea.completada = completada ?? tarea.completada
-  return tarea
+  const actual = await obtenerPorId(id)
+  if (!actual) return null
+
+  const nuevoTitulo = titulo ?? actual.titulo
+  const nuevaCompletada = completada ?? actual.completada
+
+  db.prepare('UPDATE tareas SET titulo = ?, completada = ? WHERE id = ?')
+    .run(nuevoTitulo, nuevaCompletada ? 1 : 0, id)
+  return obtenerPorId(id)
 }
 
 async function eliminar(id) {
-  const indice = tareas.findIndex((t) => t.id === id)
-  if (indice === -1) return false
-  tareas.splice(indice, 1)
-  return true
+  const resultado = db.prepare('DELETE FROM tareas WHERE id = ?').run(id)
+  return resultado.changes > 0
 }
 
 module.exports = { obtenerTodas, obtenerPorId, crear, actualizar, eliminar }

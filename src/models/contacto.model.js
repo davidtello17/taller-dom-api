@@ -1,37 +1,44 @@
-// Datos en memoria: se pierden al reiniciar el servidor.
-let contactos = [
-  { id: 1, nombre: 'Ana', apellido: 'Gómez', telefono: '3001234567', email: 'ana@correo.com', ciudad: 'Cali' },
-  { id: 2, nombre: 'Carlos', apellido: 'Rivas', telefono: '3157654321', email: 'carlos@correo.com', ciudad: 'Palmira' },
-  { id: 3, nombre: 'Laura', apellido: 'Mina', telefono: '3209876543', email: '', ciudad: 'Cali' }
-]
-let siguienteId = 4
+const db = require('../db/connection')
+
+// Convierte la fila de SQLite al objeto que responde la API
+function aContacto(fila) {
+  if (!fila) return null
+  return {
+    id: fila.id,
+    nombre: fila.nombre,
+    apellido: fila.apellido ?? '',
+    telefono: fila.telefono,
+    email: fila.email ?? '',
+    ciudad: fila.ciudad ?? ''
+  }
+}
 
 async function obtenerTodos() {
-  return contactos
+  return db.prepare('SELECT * FROM contactos ORDER BY id').all().map(aContacto)
 }
 
 async function obtenerPorId(id) {
-  return contactos.find((c) => c.id === id) ?? null
+  return aContacto(db.prepare('SELECT * FROM contactos WHERE id = ?').get(id))
 }
 
-async function crear(datos) {
-  const nuevo = { id: siguienteId++, ...datos }
-  contactos.push(nuevo)
-  return nuevo
+async function crear({ nombre, apellido, telefono, email, ciudad }) {
+  const resultado = db
+    .prepare('INSERT INTO contactos (nombre, apellido, telefono, email, ciudad) VALUES (?, ?, ?, ?, ?)')
+    .run(nombre, apellido, telefono, email, ciudad)
+  return obtenerPorId(Number(resultado.lastInsertRowid))
 }
 
-async function actualizar(id, datos) {
-  const contacto = await obtenerPorId(id)
-  if (!contacto) return null
-  Object.assign(contacto, datos)
-  return contacto
+async function actualizar(id, { nombre, apellido, telefono, email, ciudad }) {
+  const resultado = db
+    .prepare('UPDATE contactos SET nombre = ?, apellido = ?, telefono = ?, email = ?, ciudad = ? WHERE id = ?')
+    .run(nombre, apellido, telefono, email, ciudad, id)
+  if (resultado.changes === 0) return null
+  return obtenerPorId(id)
 }
 
 async function eliminar(id) {
-  const indice = contactos.findIndex((c) => c.id === id)
-  if (indice === -1) return false
-  contactos.splice(indice, 1)
-  return true
+  const resultado = db.prepare('DELETE FROM contactos WHERE id = ?').run(id)
+  return resultado.changes > 0
 }
 
 module.exports = { obtenerTodos, obtenerPorId, crear, actualizar, eliminar }
