@@ -18,11 +18,11 @@ const campos = {
   name: 'nombre',
   lastname: 'apellido',
   phone: 'telefono',
-  city: 'ciudad',
-  address: 'direccion'
+  email: 'email',
+  city: 'ciudad'
 }
 
-// Arreglo de contactos: { id, nombre, apellido, telefono, ciudad, direccion, genero }
+// Arreglo de contactos: { id, nombre, apellido, telefono, email, ciudad }
 let contactos = []
 // true = usamos la API | false = usamos localStorage
 let usarApi = false
@@ -68,17 +68,13 @@ function leerFormulario() {
   Object.entries(campos).forEach(([idCampo, propiedad]) => {
     datos[propiedad] = document.getElementById(idCampo).value.trim()
   })
-  const genero = form.querySelector('input[name="gender"]:checked')
-  datos.genero = genero ? genero.value : ''
   return datos
 }
 
 function llenarFormulario(contacto) {
   Object.entries(campos).forEach(([idCampo, propiedad]) => {
-    document.getElementById(idCampo).value = contacto[propiedad]
+    document.getElementById(idCampo).value = contacto[propiedad] ?? ''
   })
-  const genero = form.querySelector(`input[name="gender"][value="${contacto.genero}"]`)
-  if (genero) genero.checked = true
 }
 
 // ===== CRUD: crear, leer, actualizar y eliminar =====
@@ -167,11 +163,10 @@ function crearFila(contacto) {
   tr.dataset.id = contacto.id
 
   tr.append(
-    crearCelda(`${contacto.nombre} ${contacto.apellido}`),
+    crearCelda(`${contacto.nombre} ${contacto.apellido}`.trim()),
     crearCelda(contacto.telefono),
-    crearCelda(contacto.ciudad),
-    crearCelda(contacto.direccion),
-    crearCelda(contacto.genero)
+    crearCelda(contacto.email),
+    crearCelda(contacto.ciudad)
   )
 
   const acciones = document.createElement('td')

@@ -33,18 +33,11 @@ let tareas = [
 let siguienteIdTarea = 4
 
 let contactos = [
-  {
-    id: 1,
-    nombre: 'Juan',
-    apellido: 'Tello',
-    telefono: '3001234567',
-    ciudad: 'Cali',
-    direccion: 'Calle 5 #10-20',
-    genero: 'Male'
-  }
+  { id: 1, nombre: 'Ana', apellido: 'Gómez', telefono: '3001234567', email: 'ana@correo.com', ciudad: 'Cali' },
+  { id: 2, nombre: 'Carlos', apellido: 'Rivas', telefono: '3157654321', email: 'carlos@correo.com', ciudad: 'Palmira' },
+  { id: 3, nombre: 'Laura', apellido: 'Mina', telefono: '3209876543', email: '', ciudad: 'Cali' }
 ]
-
-const camposContacto = ['nombre', 'apellido', 'telefono', 'ciudad', 'direccion', 'genero']
+let siguienteIdContacto = 4
 
 // ===== Bienvenida =====
 app.get('/', (req, res) => {
@@ -117,9 +110,34 @@ app.delete('/tareas/:id', (req, res) => {
 // CONTACTOS
 // ===================================================
 
-function validarContacto(body) {
-  const faltantes = camposContacto.filter((campo) => !String(body[campo] || '').trim())
-  return faltantes
+const camposContacto = ['nombre', 'apellido', 'telefono', 'email', 'ciudad']
+
+// Valida un contacto. Devuelve el mensaje de error o null si todo está bien.
+function validarContacto(datos) {
+  // Todos los campos que lleguen deben ser texto
+  for (const campo of camposContacto) {
+    if (datos[campo] !== undefined && typeof datos[campo] !== 'string') {
+      return `El campo ${campo} debe ser texto`
+    }
+  }
+  if (!datos.nombre?.trim()) return 'El campo nombre es obligatorio'
+  if (!datos.telefono?.trim()) return 'El campo telefono es obligatorio'
+  if (!/^\d{7,10}$/.test(datos.telefono.trim())) {
+    return 'El telefono debe tener solo dígitos, entre 7 y 10'
+  }
+  if (datos.email?.trim() && !datos.email.includes('@')) {
+    return 'El email debe contener @'
+  }
+  return null
+}
+
+// Arma el contacto solo con los campos permitidos (el id del body se ignora)
+function limpiarContacto(datos) {
+  const limpio = {}
+  for (const campo of camposContacto) {
+    limpio[campo] = (datos[campo] ?? '').trim()
+  }
+  return limpio
 }
 
 // GET: obtener todos los contactos
@@ -136,30 +154,25 @@ app.get('/contactos/:id', (req, res) => {
 
 // POST: crear un contacto
 app.post('/contactos', (req, res) => {
-  const faltantes = validarContacto(req.body)
-  if (faltantes.length > 0) {
-    return res.status(400).json({ error: `Faltan campos: ${faltantes.join(', ')}` })
-  }
-  const nuevoContacto = { id: Date.now() }
-  camposContacto.forEach((campo) => {
-    nuevoContacto[campo] = String(req.body[campo]).trim()
-  })
+  const datos = req.body ?? {}
+  const error = validarContacto(datos)
+  if (error) return res.status(400).json({ error })
+
+  const nuevoContacto = { id: siguienteIdContacto++, ...limpiarContacto(datos) }
   contactos.push(nuevoContacto)
   res.status(201).json(nuevoContacto)
 })
 
-// PUT: actualizar un contacto completo
+// PUT: actualizar un contacto (se envían todos sus datos)
 app.put('/contactos/:id', (req, res) => {
   const contacto = contactos.find((c) => c.id === Number(req.params.id))
   if (!contacto) return res.status(404).json({ error: 'Contacto no encontrado' })
 
-  const faltantes = validarContacto(req.body)
-  if (faltantes.length > 0) {
-    return res.status(400).json({ error: `Faltan campos: ${faltantes.join(', ')}` })
-  }
-  camposContacto.forEach((campo) => {
-    contacto[campo] = String(req.body[campo]).trim()
-  })
+  const datos = req.body ?? {}
+  const error = validarContacto(datos)
+  if (error) return res.status(400).json({ error })
+
+  Object.assign(contacto, limpiarContacto(datos))
   res.json(contacto)
 })
 
